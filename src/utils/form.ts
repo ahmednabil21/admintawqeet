@@ -1,3 +1,5 @@
+import { API_ORIGIN } from '@/api/client'
+
 export function toFormData(fields: Record<string, unknown>, fileField?: string, file?: File | null): FormData {
   const form = new FormData()
   for (const [key, value] of Object.entries(fields)) {
@@ -11,6 +13,5 @@ export function toFormData(fields: Record<string, unknown>, fileField?: string, 
 export function mediaUrl(path?: string | null): string {
   if (!path) return ''
   if (/^https?:\/\//i.test(path)) return path
-  const base = import.meta.env.VITE_API_BASE_URL.replace(/\/api\/?$/, '')
-  return `${base}${path.startsWith('/') ? path : `/${path}`}`
+  return `${API_ORIGIN}${path.startsWith('/') ? path : `/${path}`}`
 }

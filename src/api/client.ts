@@ -2,7 +2,9 @@ import axios, { AxiosError } from 'axios'
 import { t } from '@/composables/useI18n'
 import type { ApiError, ApiResponse } from './types'
 
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
+const DEFAULT_API_BASE_URL = 'https://tawqeetapi.solidcode-iq.com/api'
+
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL).replace(/\/$/, '')
 export const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '')
 
 export const api = axios.create({
