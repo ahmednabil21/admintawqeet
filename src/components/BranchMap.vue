@@ -50,6 +50,7 @@ onMounted(() => {
     emit('pick', { latitude: event.latlng.lat, longitude: event.latlng.lng })
   })
   render()
+  requestAnimationFrame(() => map?.invalidateSize())
 })
 
 watch(() => [props.latitude, props.longitude, props.radiusMeters], render)

@@ -67,6 +67,7 @@ async function removeAttachment(attachmentId: string) {
     toast.error(messageOf(err))
   }
 }
+const extraBranchIds = ref<string[]>([])
 const form = reactive({
   fullName: '',
   phone: '',
@@ -89,6 +90,11 @@ const form = reactive({
 })
 
 const branchName = computed(() => branches.value.find((item) => item.id === form.branchId)?.name || '—')
+const extraBranchOptions = computed(() => branches.value.filter((item) => item.id !== form.branchId))
+const extraBranchNames = computed(() => extraBranchIds.value
+  .map((id) => branches.value.find((item) => item.id === id)?.name)
+  .filter(Boolean)
+  .join(' · ') || '—')
 const shiftName = computed(() => shifts.value.find((item) => item.id === form.shiftId)?.name || '—')
 const managerName = computed(() => employees.value.find((item) => item.id === form.managerId)?.fullName || t('emp.none'))
 const departmentName = computed(() => departments.value.find((item) => item.id === form.departmentId)?.name || form.department || '—')
@@ -161,13 +167,26 @@ function applyDepartmentManager() {
 
 async function loadShifts() {
   shifts.value = form.branchId ? await shiftsApi.list(form.branchId) : []
+  if (form.shiftId && shifts.value.length && !shifts.value.some((item) => item.id === form.shiftId)) {
+    form.shiftId = ''
+  }
+}
+
+function assignedBranchIds() {
+  return [...new Set([form.branchId, ...extraBranchIds.value].filter(Boolean))]
 }
 
 async function loadProvinces() {
   provinces.value = form.countryCode ? await lookupsApi.provinces(form.countryCode) : []
 }
 
-watch(() => form.branchId, loadShifts)
+watch(() => form.branchId, async (next, prev) => {
+  extraBranchIds.value = extraBranchIds.value.filter((id) => id !== next)
+  if (!hydrating.value && prev && prev !== next && !extraBranchIds.value.includes(prev)) {
+    extraBranchIds.value = [...extraBranchIds.value, prev]
+  }
+  await loadShifts()
+})
 watch(() => form.countryCode, loadProvinces)
 watch(() => form.departmentId, applyDepartmentManager)
 watch(() => form.role, applyDepartmentManager)
@@ -198,6 +217,10 @@ onMounted(async () => {
         clickUpUserId: employee.clickUpUserId || '',
       })
       attachments.value = employee.attachments || []
+      extraBranchIds.value = (employee.branchIds?.length
+        ? employee.branchIds
+        : employee.branches?.map((item) => item.id) || []
+      ).filter((branchId) => branchId && branchId !== (employee.branchId || ''))
       await loadShifts()
       await loadProvinces()
       applyDepartmentManager()
@@ -221,6 +244,7 @@ async function save() {
       managerId: form.managerId || undefined,
       departmentId: form.departmentId || undefined,
       department: form.department || undefined,
+      branchIds: assignedBranchIds(),
       photo: photo.value,
       nationalIdOrPassport: nationalIdOrPassport.value,
       residenceId: residenceId.value,
@@ -229,6 +253,9 @@ async function save() {
     }
     if (isNew.value) {
       const created = await employeesApi.create(payload)
+      if (created?.id && form.clickUpUserId.trim()) {
+        await employeesApi.linkClickUp(created.id, form.clickUpUserId)
+      }
       toast.ok(t('emp.saved'))
       await router.push(created?.id ? `/employees/${created.id}` : '/employees')
       return
@@ -307,6 +334,16 @@ async function save() {
           <option v-for="item in branches" :key="item.id" :value="item.id">{{ item.name }}</option>
         </select>
       </label>
+      <div class="span-all field">
+        <span>{{ t('emp.extraBranches') }}</span>
+        <span class="muted">{{ t('emp.extraBranchesHint') }}</span>
+        <div class="check-list">
+          <label v-for="item in extraBranchOptions" :key="item.id" class="check-item">
+            <input v-model="extraBranchIds" type="checkbox" :value="item.id" />
+            {{ item.name }}
+          </label>
+        </div>
+      </div>
       <label>{{ t('emp.shift') }}
         <select v-model="form.shiftId" required>
           <option value="">{{ t('emp.selectShift') }}</option>
@@ -325,7 +362,7 @@ async function save() {
       <label>{{ t('emp.hireDate') }} <input v-model="form.hireDate" type="date" required /></label>
       <label>{{ t('emp.salary') }} <input v-model.number="form.baseSalary" type="number" min="0" required /></label>
       <label>{{ t('emp.leaveBalance') }} <input v-model.number="form.leaveBalanceDays" type="number" /></label>
-      <label v-if="!isNew">{{ t('emp.clickUpUserId') }} <input v-model="form.clickUpUserId" :placeholder="t('emp.clickUpUserIdHint')" /></label>
+      <label>{{ t('emp.clickUpUserId') }} <input v-model="form.clickUpUserId" :placeholder="t('emp.clickUpUserIdHint')" /></label>
     </div>
 
     <section v-show="step === 2" class="attachment-fields">
@@ -384,12 +421,14 @@ async function save() {
           <p><strong>{{ t('emp.role') }}</strong><span>{{ labelOf(form.role) }}</span></p>
           <p><strong>{{ t('emp.lineManager') }}</strong><span>{{ managerName }}</span></p>
           <p><strong>{{ t('emp.branch') }}</strong><span>{{ branchName }}</span></p>
+          <p><strong>{{ t('emp.extraBranches') }}</strong><span>{{ extraBranchNames }}</span></p>
           <p><strong>{{ t('emp.shift') }}</strong><span>{{ shiftName }}</span></p>
           <p><strong>{{ form.role === 'Manager' ? t('emp.managedDepartment') : t('emp.department') }}</strong><span>{{ departmentName }}</span></p>
           <p><strong>{{ t('emp.jobTitle') }}</strong><span>{{ form.jobTitle || '—' }}</span></p>
           <p><strong>{{ t('emp.hireDate') }}</strong><span>{{ form.hireDate || '—' }}</span></p>
           <p><strong>{{ t('emp.salary') }}</strong><span>{{ form.baseSalary }}</span></p>
           <p><strong>{{ t('emp.leaveBalance') }}</strong><span>{{ form.leaveBalanceDays }}</span></p>
+          <p><strong>{{ t('emp.clickUpUserId') }}</strong><span>{{ form.clickUpUserId || '—' }}</span></p>
         </div>
       </section>
       <section class="stack">

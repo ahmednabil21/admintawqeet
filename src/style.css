@@ -700,6 +700,17 @@ td a { font-weight: 600; color: var(--text); }
 }
 .alert-info { background: var(--info-soft); color: var(--info); }
 
+.check-list { display: grid; gap: 8px; }
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.check-item input { width: auto; min-height: auto; }
+.branch-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.span-all { grid-column: 1 / -1; }
 .grid-2, .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .map { height: 340px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); }
@@ -711,6 +722,8 @@ td a { font-weight: 600; color: var(--text); }
 }
 .modal {
   width: min(560px, 100%);
+  max-height: min(92vh, 920px);
+  overflow: auto;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
@@ -720,6 +733,8 @@ td a { font-weight: 600; color: var(--text); }
   gap: 14px;
   box-shadow: var(--shadow-lg);
 }
+.modal-wide { width: min(680px, 100%); }
+.modal .map { height: 260px; }
 
 .toast-host { position: fixed; inset-inline-end: 18px; top: 18px; display: grid; gap: 8px; z-index: 50; }
 .toast {

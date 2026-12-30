@@ -90,6 +90,7 @@ onMounted(async () => {
         <tr>
           <th>{{ t('att.employee') }}</th>
           <th>{{ t('att.date') }}</th>
+          <th>{{ t('att.branch') }}</th>
           <th>{{ t('att.checkIn') }}</th>
           <th>{{ t('att.checkOut') }}</th>
           <th>{{ t('att.status') }}</th>
@@ -104,6 +105,7 @@ onMounted(async () => {
             <RouterLink :to="`/employees/${item.employeeId}`">{{ item.employeeName }}</RouterLink>
           </td>
           <td>{{ formatDate(item.date) }}</td>
+          <td>{{ item.branchName || '—' }}</td>
           <td>{{ formatTime(item.checkInAt) }}</td>
           <td>{{ formatTime(item.checkOutAt) }}</td>
           <td><StatusBadge :value="item.status" /></td>

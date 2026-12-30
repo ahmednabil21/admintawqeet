@@ -4,6 +4,13 @@ export function toFormData(fields: Record<string, unknown>, fileField?: string, 
   const form = new FormData()
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined || value === null || value === '') continue
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item === undefined || item === null || item === '') continue
+        form.append(key, String(item))
+      }
+      continue
+    }
     form.append(key, String(value))
   }
   if (fileField && file) form.append(fileField, file)

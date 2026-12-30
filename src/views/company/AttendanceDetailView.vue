@@ -67,6 +67,7 @@ onMounted(async () => {
     <div class="card stack">
       <StatusBadge :value="record.status" />
       <div class="kv">
+        <p><strong>{{ t('att.branch') }}</strong><span>{{ record.branchName || '—' }}</span></p>
         <p><strong>{{ t('att.checkIn') }}</strong><span>{{ formatDateTime(record.checkInAt) }}</span></p>
         <p><strong>{{ t('att.checkOut') }}</strong><span>{{ formatDateTime(record.checkOutAt) }}</span></p>
         <p><strong>{{ t('att.worked') }}</strong><span>{{ record.workedMinutes ?? '—' }} {{ t('att.min') }}</span></p>

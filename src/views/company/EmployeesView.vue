@@ -5,6 +5,7 @@ import { employeesApi } from '@/api/employees'
 import type { Branch, Employee } from '@/api/types'
 import ActionsMenu from '@/components/ActionsMenu.vue'
 import DonutChart from '@/components/kit/DonutChart.vue'
+import BranchTags from '@/components/BranchTags.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useI18n } from '@/composables/useI18n'
@@ -114,7 +115,8 @@ onMounted(async () => {
             <div class="muted">{{ item.jobTitle || labelOf(item.role) }}</div>
           </div>
         </div>
-        <div class="muted">{{ item.department || '—' }} · {{ item.branchName || '—' }}</div>
+        <div class="muted">{{ item.department || '—' }}</div>
+        <BranchTags :employee="item" />
         <span class="badge" :class="item.isActive ? 'badge-success' : 'badge-warning'">
           {{ item.isActive ? t('emp.active') : t('emp.inactive') }}
         </span>
@@ -150,7 +152,7 @@ onMounted(async () => {
           <td>{{ item.id.slice(0, 8).toUpperCase() }}</td>
           <td>{{ item.department || '—' }}</td>
           <td>{{ labelOf(item.role) }}</td>
-          <td>{{ item.branchName || '—' }}</td>
+          <td><BranchTags :employee="item" /></td>
           <td>{{ item.jobTitle || '—' }}</td>
           <td>
             <span class="badge" :class="item.isActive ? 'badge-success' : 'badge-warning'">

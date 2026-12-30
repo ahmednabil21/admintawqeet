@@ -4,6 +4,7 @@ import { dashboardApi } from '@/api/dashboard'
 import { employeesApi } from '@/api/employees'
 import type { DashboardSummary, Employee } from '@/api/types'
 import DonutChart from '@/components/kit/DonutChart.vue'
+import BranchTags from '@/components/BranchTags.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useI18n } from '@/composables/useI18n'
@@ -82,7 +83,7 @@ onMounted(async () => {
             </RouterLink>
           </td>
           <td>{{ item.department || '—' }}</td>
-          <td>{{ item.branchName || '—' }}</td>
+          <td><BranchTags :employee="item" /></td>
           <td>{{ item.jobTitle || '—' }}</td>
           <td><span class="badge" :class="item.isActive ? 'badge-success' : 'badge-muted'">{{ item.isActive ? t('emp.active') : t('emp.inactive') }}</span></td>
         </tr>

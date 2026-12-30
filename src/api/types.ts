@@ -72,6 +72,7 @@ export interface AttendanceRecord {
   employeeId: string
   employeeName: string
   branchId?: string | null
+  branchName?: string | null
   date: string
   checkInAt?: string | null
   checkOutAt?: string | null
@@ -92,6 +93,12 @@ export interface AttendanceRecord {
   workedMinutes?: number | null
 }
 
+export interface EmployeeBranch {
+  id: string
+  name: string
+  isPrimary: boolean
+}
+
 export interface Employee {
   id: string
   userId: string
@@ -104,6 +111,8 @@ export interface Employee {
   jobTitle?: string | null
   branchId?: string | null
   branchName?: string | null
+  branchIds?: string[] | null
+  branches?: EmployeeBranch[] | null
   shiftId?: string | null
   shiftName?: string | null
   baseSalary: number
@@ -342,6 +351,7 @@ export type EmployeeFormPayload = {
   password?: string
   role: string
   branchId: string
+  branchIds?: string[]
   shiftId: string
   managerId?: string
   departmentId?: string

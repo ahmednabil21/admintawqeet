@@ -12,7 +12,10 @@ export const tasksApi = {
     return unwrap<TaskStatusOption[]>(api.get('/tasks/statuses'))
   },
   create(payload: { employeeId: string; title: string; description?: string; priority: string; dueDate?: string }) {
-    return unwrap<TaskItem>(api.post('/tasks', payload))
+    return unwrap<TaskItem>(api.post('/tasks', {
+      ...payload,
+      assignedTo: payload.employeeId,
+    }))
   },
   updateStatus(id: string, status: string) {
     return unwrap<TaskItem>(api.patch(`/tasks/${id}/status`, { status }))

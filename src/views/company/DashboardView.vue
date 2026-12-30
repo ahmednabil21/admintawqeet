@@ -8,12 +8,14 @@ import type { DashboardSummary, Employee } from '@/api/types'
 import DonutChart from '@/components/kit/DonutChart.vue'
 import KpiTile from '@/components/kit/KpiTile.vue'
 import LineChart from '@/components/kit/LineChart.vue'
+import BranchTags from '@/components/BranchTags.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useI18n } from '@/composables/useI18n'
 import { useAuthStore } from '@/stores/auth'
 import { formatClock, formatDate, formatTime } from '@/utils/dates'
 import { mediaUrl } from '@/utils/form'
+import { employeeBranchNames, employeeHasBranchName } from '@/utils/branches'
 import { messageOf } from '@/utils/errors'
 
 const router = useRouter()
@@ -34,7 +36,7 @@ const filtered = computed(() => {
   return employees.value.filter((item) => {
     const hay = `${item.fullName} ${item.email} ${item.jobTitle || ''}`.toLowerCase()
     if (search.value && !hay.includes(search.value.toLowerCase())) return false
-    if (office.value && item.branchName !== office.value) return false
+    if (office.value && !employeeHasBranchName(item, office.value)) return false
     if (job.value && item.jobTitle !== job.value) return false
     if (status.value === 'active' && !item.isActive) return false
     if (status.value === 'inactive' && item.isActive) return false
@@ -42,7 +44,7 @@ const filtered = computed(() => {
   })
 })
 
-const offices = computed(() => [...new Set(employees.value.map((item) => item.branchName).filter(Boolean))] as string[])
+const offices = computed(() => [...new Set(employees.value.flatMap((item) => employeeBranchNames(item)))])
 const jobs = computed(() => [...new Set(employees.value.map((item) => item.jobTitle).filter(Boolean))] as string[])
 
 const donut = computed(() => {
@@ -156,7 +158,7 @@ onMounted(async () => {
               <td>{{ item.jobTitle || '—' }}</td>
               <td>{{ item.managerName || '—' }}</td>
               <td>{{ item.department || '—' }}</td>
-              <td>{{ item.branchName || '—' }}</td>
+              <td><BranchTags :employee="item" /></td>
             </tr>
           </tbody>
         </table>

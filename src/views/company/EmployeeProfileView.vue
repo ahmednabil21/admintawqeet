@@ -9,6 +9,7 @@ import { leavesApi } from '@/api/leaves'
 import { payrollApi } from '@/api/payroll'
 import { walletApi } from '@/api/wallet'
 import type { AttendanceRecord, Device, Employee, EmployeeAttachment, EmployeeWallet, FaceStatus, LeaveItem, PayrollItem } from '@/api/types'
+import BranchTags from '@/components/BranchTags.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
@@ -117,7 +118,7 @@ watch(id, load)
           <span>{{ t('profile.employeeId') }} {{ employeeCode }}</span>
           <span>{{ employee.email }}</span>
           <span>{{ employee.phone }}</span>
-          <span>{{ employee.branchName || '—' }}</span>
+          <BranchTags :employee="employee" />
         </div>
       </div>
       <div class="profile-hero__actions">
@@ -175,7 +176,7 @@ watch(id, load)
           <p><strong>{{ t('profile.role') }}</strong><span>{{ labelOf(employee.role) }}</span></p>
           <p><strong>{{ t('profile.jobTitle') }}</strong><span>{{ employee.jobTitle || '—' }}</span></p>
           <p><strong>{{ t('profile.department') }}</strong><span>{{ employee.department || '—' }}</span></p>
-          <p><strong>{{ t('profile.branch') }}</strong><span>{{ employee.branchName || '—' }}</span></p>
+          <p><strong>{{ t('profile.branch') }}</strong><BranchTags :employee="employee" /></p>
           <p><strong>{{ t('profile.shift') }}</strong><span>{{ employee.shiftName || '—' }}</span></p>
           <p><strong>{{ t('profile.manager') }}</strong><span>{{ employee.managerName || '—' }}</span></p>
           <p><strong>{{ t('profile.hireDate') }}</strong><span>{{ formatDate(employee.hireDate) }}</span></p>
@@ -220,6 +221,7 @@ watch(id, load)
         <thead>
           <tr>
             <th>{{ t('att.date') }}</th>
+            <th>{{ t('att.branch') }}</th>
             <th>{{ t('att.checkIn') }}</th>
             <th>{{ t('att.checkOut') }}</th>
             <th>{{ t('att.status') }}</th>
@@ -230,6 +232,7 @@ watch(id, load)
             <td>
               <RouterLink :to="`/attendance/${item.id}`">{{ formatDate(item.date) }}</RouterLink>
             </td>
+            <td>{{ item.branchName || '—' }}</td>
             <td>{{ formatTime(item.checkInAt) }}</td>
             <td>{{ formatTime(item.checkOutAt) }}</td>
             <td><StatusBadge :value="item.status" /></td>

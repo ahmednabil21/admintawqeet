@@ -22,6 +22,12 @@ const codes: MessageKey[] = [
   'err.DEPARTMENT_NAME_EXISTS',
   'err.DEPARTMENT_HAS_EMPLOYEES',
   'err.MANAGER_DEPARTMENT_REQUIRED',
+  'err.BRANCH_REQUIRED',
+  'err.BRANCH_NOT_FOUND',
+  'err.BRANCH_HAS_EMPLOYEES',
+  'err.SHIFT_BRANCH_MISMATCH',
+  'err.NO_BRANCH',
+  'err.OUT_OF_GEOFENCE',
 ]
 
 export function messageOf(error: unknown): string {
