@@ -119,7 +119,7 @@ async function saveFcm() {
     </div>
     <div class="grid-2">
       <label>{{ t('me.name') }} <input v-model="form.fullName" required /></label>
-      <label>{{ t('me.email') }} <input v-model="form.email" type="email" required /></label>
+      <label>{{ t('me.email') }} <input v-model="form.email" type="text" inputmode="email" autocomplete="email" required /></label>
       <label>{{ t('me.phone') }} <input v-model="form.phone" required /></label>
       <label>{{ t('me.newPassword') }} <input v-model="form.password" type="password" /></label>
       <label>{{ t('me.department') }} <input :value="form.department" disabled /></label>

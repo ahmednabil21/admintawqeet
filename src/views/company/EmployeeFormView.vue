@@ -358,7 +358,7 @@ async function save() {
     <div v-show="step === 0" class="grid-3">
       <label>{{ t('emp.name') }} <input v-model="form.fullName" required /></label>
       <label>{{ t('emp.phone') }} <input v-model="form.phone" required /></label>
-      <label>{{ t('emp.email') }} <input v-model="form.email" type="email" required /></label>
+      <label>{{ t('emp.email') }} <input v-model="form.email" type="text" inputmode="email" autocomplete="email" required /></label>
       <label>{{ t('emp.password') }} <input v-model="form.password" type="password" :required="isNew" /></label>
       <label>{{ t('emp.dateOfBirth') }} <input v-model="form.dateOfBirth" type="date" required /></label>
       <label>{{ t('emp.country') }}
