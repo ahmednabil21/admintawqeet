@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { notificationsApi } from '@/api/notifications'
 import type { NotificationItem } from '@/api/types'
@@ -15,16 +15,18 @@ const toast = useToastStore()
 const store = useNotificationsStore()
 const router = useRouter()
 const { t } = useI18n()
-const items = ref<NotificationItem[]>([])
+const items = computed(() => store.items)
 
 async function load() {
-  items.value = await notificationsApi.list()
+  await store.loadItems()
   await store.refresh()
 }
 
 function routeFor(item: NotificationItem) {
   switch (item.type) {
     case 'Leave': return '/leaves'
+    case 'Advance': return '/advances'
+    case 'Expense': return '/expenses'
     case 'Task': return '/tasks'
     case 'Payroll': return '/payroll'
     case 'Reward': return '/rewards'

@@ -5,11 +5,11 @@ import type { Department } from '@/api/types'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useI18n } from '@/composables/useI18n'
-import { useAuthStore } from '@/stores/auth'
+import { PERM, usePermission } from '@/composables/usePermission'
 import { useToastStore } from '@/stores/toast'
 import { messageOf } from '@/utils/errors'
 
-const auth = useAuthStore()
+const { has } = usePermission()
 const toast = useToastStore()
 const { t } = useI18n()
 const items = ref<Department[]>([])
@@ -69,7 +69,7 @@ onMounted(async () => {
 
 <template>
   <PageHeader :title="t('dept.title')" :subtitle="t('dept.subtitle')" :crumb="t('common.employees')">
-    <button v-if="auth.isAdmin" class="btn btn-primary" type="button" @click="openCreate">{{ t('dept.add') }}</button>
+    <button v-if="has(PERM.departmentsManage)" class="btn btn-primary" type="button" @click="openCreate">{{ t('dept.add') }}</button>
   </PageHeader>
 
   <div class="card stack">
@@ -89,8 +89,8 @@ onMounted(async () => {
             <td>{{ item.managerName || '—' }}</td>
             <td>{{ item.employeesCount }}</td>
             <td class="row">
-              <button v-if="auth.isAdmin" class="btn btn-sm" type="button" @click="edit(item)">{{ t('common.edit') }}</button>
-              <button v-if="auth.isAdmin" class="btn btn-sm btn-danger" type="button" @click="remove(item.id)">{{ t('dept.delete') }}</button>
+              <button v-if="has(PERM.departmentsManage)" class="btn btn-sm" type="button" @click="edit(item)">{{ t('common.edit') }}</button>
+              <button v-if="has(PERM.departmentsManage)" class="btn btn-sm btn-danger" type="button" @click="remove(item.id)">{{ t('dept.delete') }}</button>
             </td>
           </tr>
         </tbody>

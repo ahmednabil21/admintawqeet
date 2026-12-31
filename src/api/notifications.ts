@@ -23,4 +23,17 @@ export const notificationsApi = {
   clear() {
     return unwrapMessage(api.delete('/notifications'))
   },
+  async webPushPublicKey() {
+    const data = await unwrap<{ publicKey: string }>(api.get('/notifications/web-push/public-key'))
+    return data.publicKey
+  },
+  webPushSubscribe(payload: { endpoint: string; p256dh: string; auth: string; userAgent?: string }) {
+    return unwrapMessage(api.post('/notifications/web-push/subscribe', payload))
+  },
+  webPushUnsubscribe(endpoint: string) {
+    return unwrapMessage(api.delete('/notifications/web-push/unsubscribe', {
+      data: { endpoint },
+      params: { endpoint },
+    }))
+  },
 }

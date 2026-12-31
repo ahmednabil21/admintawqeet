@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { employeesApi } from '@/api/employees'
 import { payrollApi } from '@/api/payroll'
 import type { Employee, PayrollItem, Payslip } from '@/api/types'
@@ -7,6 +7,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useI18n } from '@/composables/useI18n'
+import { PERM, usePermission } from '@/composables/usePermission'
 import { useToastStore } from '@/stores/toast'
 import { formatDateTime } from '@/utils/dates'
 import { labelOf } from '@/utils/labels'
@@ -14,6 +15,8 @@ import { messageOf } from '@/utils/errors'
 
 const toast = useToastStore()
 const { t } = useI18n()
+const { has } = usePermission()
+const canManagePayroll = computed(() => has(PERM.payrollManage))
 const now = new Date()
 const day = ref(now.getDate())
 const month = ref(now.getMonth() + 1)
@@ -22,6 +25,10 @@ const items = ref<PayrollItem[]>([])
 const employees = ref<Employee[]>([])
 const payslip = ref<Payslip | null>(null)
 const adjustment = reactive({ employeeId: '', type: 'Advance', amount: 0, monthlyInstallment: 0, note: '', date: '' })
+
+function isCalculated(status: string) {
+  return status.trim().toLowerCase() === 'calculated'
+}
 
 async function load() {
   items.value = await payrollApi.list({ month: month.value, year: year.value })
@@ -54,10 +61,10 @@ onMounted(async () => {
     <input v-model.number="month" type="number" min="1" max="12" />
     <input v-model.number="year" type="number" />
     <button class="btn" type="button" @click="load">{{ t('pay.show') }}</button>
-    <button class="btn btn-primary" type="button" @click="run(() => payrollApi.calculate(month, year, day), t('pay.calculated'))">{{ t('pay.calculate') }}</button>
-    <button class="btn btn-dark" type="button" @click="run(() => payrollApi.payMonth(month, year), t('pay.monthPaid'))">{{ t('pay.payMonth') }}</button>
+    <button v-if="canManagePayroll" class="btn btn-primary" type="button" @click="run(() => payrollApi.calculate(month, year, day), t('pay.calculated'))">{{ t('pay.calculate') }}</button>
+    <button v-if="canManagePayroll" class="btn btn-dark" type="button" @click="run(() => payrollApi.payMonth(month, year), t('pay.monthPaid'))">{{ t('pay.payMonth') }}</button>
   </div>
-  <form class="card stack" @submit.prevent="run(() => payrollApi.createAdjustment({ ...adjustment, monthlyInstallment: adjustment.monthlyInstallment || undefined, date: adjustment.date || undefined }), t('pay.adjustmentAdded'))">
+  <form v-if="canManagePayroll" class="card stack" @submit.prevent="run(() => payrollApi.createAdjustment({ ...adjustment, monthlyInstallment: adjustment.monthlyInstallment || undefined, date: adjustment.date || undefined }), t('pay.adjustmentAdded'))">
     <h3>{{ t('pay.newAdjustment') }}</h3>
     <div class="grid-3">
       <label>{{ t('pay.employee') }}
@@ -91,7 +98,12 @@ onMounted(async () => {
           <td><StatusBadge :value="item.status" /></td>
           <td class="row">
             <button class="btn btn-sm" type="button" @click="payrollApi.payslip(item.id).then((value) => payslip = value).catch((err) => toast.error(messageOf(err)))">{{ t('pay.payslip') }}</button>
-            <button class="btn btn-sm btn-primary" type="button" @click="run(() => payrollApi.pay(item.id), t('pay.salaryPaid'))">{{ t('pay.pay') }}</button>
+            <button
+              v-if="canManagePayroll && isCalculated(item.status)"
+              class="btn btn-sm btn-primary"
+              type="button"
+              @click="run(() => payrollApi.pay(item.id), t('pay.salaryPaid'))"
+            >{{ t('pay.pay') }}</button>
           </td>
         </tr>
       </tbody>

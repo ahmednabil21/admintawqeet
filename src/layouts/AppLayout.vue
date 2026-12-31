@@ -22,10 +22,14 @@ import {
   Wallet,
 } from '@lucide/vue'
 import LanguageToggle from '@/components/LanguageToggle.vue'
+import NotificationPrompt from '@/components/NotificationPrompt.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { useI18n } from '@/composables/useI18n'
+import { PERM, usePermission } from '@/composables/usePermission'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
+import { unsubscribeWebPush } from '@/realtime/webPush'
+import { bindNotificationSoundUnlock } from '@/utils/notificationSound'
 import { labelOf } from '@/utils/labels'
 
 const SIDEBAR_KEY = 'sidebar-collapsed'
@@ -35,6 +39,7 @@ const notifications = useNotificationsStore()
 const router = useRouter()
 const route = useRoute()
 const { t, locale } = useI18n()
+const { has, hasAny } = usePermission()
 const isMobile = useMediaQuery('(max-width: 900px)')
 const sidebarOpen = ref(false)
 const sidebarCollapsed = ref(localStorage.getItem(SIDEBAR_KEY) === '1')
@@ -46,89 +51,95 @@ onClickOutside(menuRef, () => {
   menuOpen.value = false
 })
 
-const companyGroups = computed(() => [
-  {
-    key: 'dashboard',
-    title: t('nav.dashboard'),
-    to: '/dashboard',
-    icon: LayoutGrid,
-    collapsible: false,
-    links: [] as Array<{ to: string; label: string }>,
-  },
-  {
-    key: 'employees',
-    title: t('nav.employees'),
-    to: '/employees',
-    icon: Users,
-    collapsible: true,
-    links: [
-      { to: '/employees', label: t('nav.directory') },
-      { to: '/faces', label: t('nav.faceId') },
-      { to: '/branches', label: t('nav.branches') },
-      { to: '/shifts', label: t('nav.shifts') },
-      { to: '/departments', label: t('nav.departments') },
-    ],
-  },
-  {
-    key: 'checklist',
-    title: t('nav.checklist'),
-    to: '/tasks',
-    icon: ClipboardList,
-    collapsible: true,
-    links: [{ to: '/tasks', label: t('nav.tasks') }],
-  },
-  {
-    key: 'timeoff',
-    title: t('nav.timeOff'),
-    to: '/leaves',
-    icon: BriefcaseBusiness,
-    collapsible: true,
-    links: [
-      { to: '/leaves', label: t('nav.leaveRequests') },
-      { to: '/requests', label: t('nav.employeeRequests') },
-    ],
-  },
-  {
-    key: 'attendance',
-    title: t('nav.attendance'),
-    to: '/attendance',
-    icon: Clock3,
-    collapsible: true,
-    links: [
-      { to: '/attendance', label: t('nav.records') },
-      { to: '/devices', label: t('nav.devicesPasskey') },
-    ],
-  },
-  {
-    key: 'payroll',
-    title: t('nav.payroll'),
-    to: '/payroll',
-    icon: Wallet,
-    collapsible: true,
-    links: [
-      { to: '/payroll', label: t('nav.payroll') },
-      { to: '/payslip', label: t('nav.payslip') },
-      { to: '/rewards', label: t('nav.rewards') },
-      { to: '/deductions', label: t('nav.deductions') },
-    ],
-  },
-  {
-    key: 'performance',
-    title: t('nav.performance'),
-    to: '/performance',
-    icon: TrendingUp,
-    collapsible: true,
-    links: [{ to: '/performance', label: t('nav.overview') }],
-  },
-  {
-    key: 'recruitment',
-    title: t('nav.recruitment'),
-    to: '/recruitment',
-    icon: UserPlus,
-    collapsible: true,
-    links: [{ to: '/recruitment', label: t('nav.openRoles') }],
-  },
-])
+const companyGroups = computed(() => {
+  const groups = [
+    {
+      key: 'dashboard',
+      title: t('nav.dashboard'),
+      to: '/dashboard',
+      icon: LayoutGrid,
+      collapsible: false,
+      links: [] as Array<{ to: string; label: string }>,
+    },
+    {
+      key: 'employees',
+      title: t('nav.employees'),
+      to: has(PERM.employeesView) ? '/employees' : '/faces',
+      icon: Users,
+      collapsible: true,
+      links: [
+        ...(has(PERM.employeesView) ? [{ to: '/employees', label: t('nav.directory') }] : []),
+        ...(has(PERM.facesManage) ? [{ to: '/faces', label: t('nav.faceId') }] : []),
+        ...(has(PERM.branchesManage) ? [{ to: '/branches', label: t('nav.branches') }] : []),
+        ...(hasAny([PERM.shiftsManage, PERM.workingHoursManage]) ? [{ to: '/shifts', label: t('nav.shifts') }] : []),
+        ...(has(PERM.departmentsManage) ? [{ to: '/departments', label: t('nav.departments') }] : []),
+        ...(hasAny([PERM.custodyView, PERM.custodyManage]) ? [{ to: '/custodies', label: t('nav.custody') }] : []),
+        ...(has(PERM.permissionsView) ? [{ to: '/permissions', label: t('nav.permissions') }] : []),
+      ],
+    },
+    {
+      key: 'checklist',
+      title: t('nav.checklist'),
+      to: '/tasks',
+      icon: ClipboardList,
+      collapsible: true,
+      links: has(PERM.tasksManage) ? [{ to: '/tasks', label: t('nav.tasks') }] : [],
+    },
+    {
+      key: 'timeoff',
+      title: t('nav.timeOff'),
+      to: has(PERM.leavesView) ? '/leaves' : '/requests',
+      icon: BriefcaseBusiness,
+      collapsible: true,
+      links: [
+        ...(has(PERM.leavesView) ? [{ to: '/leaves', label: t('nav.leaveRequests') }] : []),
+        ...(has(PERM.requestsReview) ? [{ to: '/requests', label: t('nav.employeeRequests') }] : []),
+      ],
+    },
+    {
+      key: 'attendance',
+      title: t('nav.attendance'),
+      to: has(PERM.attendanceView) ? '/attendance' : '/devices',
+      icon: Clock3,
+      collapsible: true,
+      links: [
+        ...(has(PERM.attendanceView) ? [{ to: '/attendance', label: t('nav.records') }] : []),
+        ...(has(PERM.devicesManage) ? [{ to: '/devices', label: t('nav.devicesPasskey') }] : []),
+      ],
+    },
+    {
+      key: 'payroll',
+      title: t('nav.payroll'),
+      to: has(PERM.payrollManage) ? '/payroll' : '/rewards',
+      icon: Wallet,
+      collapsible: true,
+      links: [
+        ...(has(PERM.payrollManage) ? [{ to: '/payroll', label: t('nav.payroll') }, { to: '/payslip', label: t('nav.payslip') }] : []),
+        ...(hasAny([PERM.advancesView, PERM.advancesReview]) ? [{ to: '/advances', label: t('nav.advances') }] : []),
+        ...(hasAny([PERM.expensesView, PERM.expensesManage]) ? [{ to: '/expenses', label: t('nav.expenses') }] : []),
+        ...(has(PERM.rewardsManage) ? [{ to: '/rewards', label: t('nav.rewards') }] : []),
+        ...(has(PERM.deductionsManage) ? [{ to: '/deductions', label: t('nav.deductions') }] : []),
+      ],
+    },
+    {
+      key: 'performance',
+      title: t('nav.performance'),
+      to: '/performance',
+      icon: TrendingUp,
+      collapsible: true,
+      links: [{ to: '/performance', label: t('nav.overview') }],
+    },
+    {
+      key: 'recruitment',
+      title: t('nav.recruitment'),
+      to: '/recruitment',
+      icon: UserPlus,
+      collapsible: true,
+      links: [{ to: '/recruitment', label: t('nav.openRoles') }],
+    },
+  ]
+  return groups.filter((group) => !group.collapsible || group.links.length > 0)
+})
 
 const superGroups = computed(() => [
   {
@@ -170,8 +181,9 @@ function toggleSidebar() {
   localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed.value ? '1' : '0')
 }
 
-function logout() {
-  notifications.stopPolling()
+async function logout() {
+  await unsubscribeWebPush()
+  void notifications.stop()
   auth.logout()
   void router.push('/login')
 }
@@ -205,11 +217,14 @@ function search() {
     أقسام: '/departments',
     setting: '/settings',
     إعداد: '/settings',
+    custody: '/custodies',
+    عهدة: '/custodies',
+    العهد: '/custodies',
     company: '/super-admin/companies',
     شركة: '/super-admin/companies',
   }
   const hit = Object.entries(map).find(([key]) => value.includes(key))
-  void router.push(hit?.[1] || (auth.isSuperAdmin ? '/super-admin/companies' : '/employees'))
+  void router.push(hit?.[1] || (auth.isSuperAdmin ? '/super-admin/companies' : auth.homePath()))
 }
 
 watch(() => route.fullPath, () => {
@@ -217,10 +232,20 @@ watch(() => route.fullPath, () => {
   menuOpen.value = false
 })
 
+let stopSoundUnlock: (() => void) | undefined
+
 onMounted(() => {
-  if (auth.isCompanyStaff) notifications.startPolling()
+  stopSoundUnlock = bindNotificationSoundUnlock()
+  if (auth.isAuthenticated && auth.role !== 'Employee') void notifications.start(auth.token)
 })
-onUnmounted(() => notifications.stopPolling())
+onUnmounted(() => {
+  stopSoundUnlock?.()
+  void notifications.stop()
+})
+watch(() => [auth.isAuthenticated, auth.role, auth.token] as const, ([ok, role, token]) => {
+  if (ok && role !== 'Employee' && token) void notifications.start(token)
+  else void notifications.stop()
+})
 </script>
 
 <template>
@@ -299,15 +324,15 @@ onUnmounted(() => notifications.stopPolling())
         <nav v-if="auth.isCompanyStaff" class="topbar-links">
           <RouterLink to="/documents">{{ t('nav.documents') }}</RouterLink>
           <RouterLink to="/news">{{ t('nav.news') }}</RouterLink>
-          <RouterLink to="/payslip">{{ t('nav.payslip') }}</RouterLink>
+          <RouterLink v-if="has(PERM.payrollManage)" to="/payslip">{{ t('nav.payslip') }}</RouterLink>
           <RouterLink to="/report">{{ t('nav.report') }}</RouterLink>
         </nav>
         <div class="topbar-actions">
           <LanguageToggle />
-          <RouterLink class="btn btn-ghost icon-btn" to="/notifications" :aria-label="t('nav.messages')">
+          <RouterLink v-if="auth.isSuperAdmin || has(PERM.notificationsView)" class="btn btn-ghost icon-btn" to="/notifications" :aria-label="t('nav.messages')">
             <Mail :size="16" />
           </RouterLink>
-          <RouterLink class="bell btn btn-ghost icon-btn" to="/notifications" :aria-label="t('nav.notifications')">
+          <RouterLink v-if="auth.isSuperAdmin || has(PERM.notificationsView)" class="bell btn btn-ghost icon-btn" to="/notifications" :aria-label="t('nav.notifications')">
             <MessageSquare :size="16" />
             <span v-if="notifications.unread" class="dot">{{ notifications.unread }}</span>
           </RouterLink>
@@ -326,6 +351,7 @@ onUnmounted(() => notifications.stopPolling())
         </div>
       </header>
       <div class="content">
+        <NotificationPrompt />
         <RouterView v-slot="{ Component, route: viewRoute }">
           <Transition name="view" mode="out-in">
             <component :is="Component" :key="`${viewRoute.path}-${locale}`" />

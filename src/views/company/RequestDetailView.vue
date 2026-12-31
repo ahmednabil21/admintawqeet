@@ -6,6 +6,7 @@ import type { EmployeeRequest } from '@/api/types'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useI18n } from '@/composables/useI18n'
+import { PERM, usePermission } from '@/composables/usePermission'
 import { useToastStore } from '@/stores/toast'
 import { formatDate, formatDateTime } from '@/utils/dates'
 import { messageOf } from '@/utils/errors'
@@ -13,6 +14,7 @@ import { messageOf } from '@/utils/errors'
 const route = useRoute()
 const toast = useToastStore()
 const { t } = useI18n()
+const { has } = usePermission()
 const item = ref<EmployeeRequest | null>(null)
 const review = reactive({ status: 'Approved', reply: '' })
 const id = String(route.params.id)
@@ -58,7 +60,7 @@ onMounted(async () => {
       <p v-if="item.managerReply" class="alert alert-info">{{ t('req.managerReply', { reply: item.managerReply }) }}</p>
       <button v-if="item.status === 'Pending'" class="btn btn-danger" type="button" @click="remove">{{ t('req.delete') }}</button>
     </div>
-    <form class="card stack" @submit.prevent="submit">
+    <form v-if="has(PERM.requestsReview)" class="card stack" @submit.prevent="submit">
       <h3>{{ t('req.review') }}</h3>
       <label>{{ t('req.decision') }}
         <select v-model="review.status">

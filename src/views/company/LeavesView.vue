@@ -6,12 +6,14 @@ import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useI18n } from '@/composables/useI18n'
+import { PERM, usePermission } from '@/composables/usePermission'
 import { useToastStore } from '@/stores/toast'
 import { formatDate } from '@/utils/dates'
 import { messageOf } from '@/utils/errors'
 
 const toast = useToastStore()
 const { t } = useI18n()
+const { has } = usePermission()
 const items = ref<LeaveItem[]>([])
 const form = reactive({ type: 'Daily', startDate: '', endDate: '', hoursCount: 1, reason: '' })
 
@@ -74,7 +76,7 @@ onMounted(async () => {
           <td><StatusBadge :value="item.type" /></td>
           <td>{{ formatDate(item.startDate) }} - {{ formatDate(item.endDate) }}</td>
           <td><StatusBadge :value="item.status" /></td>
-          <td v-if="item.status === 'Pending'" class="row">
+          <td v-if="item.status === 'Pending' && has(PERM.leavesReview)" class="row">
             <button class="btn btn-sm btn-primary" type="button" @click="review(item.id, 'Approved')">{{ t('leave.approve') }}</button>
             <button class="btn btn-sm btn-danger" type="button" @click="review(item.id, 'Rejected')">{{ t('leave.reject') }}</button>
           </td>

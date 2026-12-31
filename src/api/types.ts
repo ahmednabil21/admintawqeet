@@ -20,6 +20,7 @@ export interface AuthUser {
   email: string
   phone: string
   employeeId: string | null
+  permissions?: string[]
 }
 
 export interface CompanySubscription {
@@ -128,6 +129,8 @@ export interface Employee {
   managerName?: string | null
   attachments?: EmployeeAttachment[] | null
   clickUpUserId?: string | null
+  permissions?: string[] | null
+  permissionIds?: string[] | null
 }
 
 export interface EmployeeAttachment {
@@ -157,6 +160,12 @@ export interface Department {
   employeesCount: number
 }
 
+export interface ShiftDaySchedule {
+  dayOfWeek: number
+  startTime: string
+  endTime: string
+}
+
 export interface Shift {
   id: string
   branchId?: string | null
@@ -167,6 +176,29 @@ export interface Shift {
   graceMinutes: number
   overtimeRate: number
   employeesCount: number
+  days?: number[] | null
+  applySameTimeToAllDays?: boolean
+  defaultStartTime?: string | null
+  defaultEndTime?: string | null
+  daySchedules?: ShiftDaySchedule[] | null
+}
+
+export type CustodyCondition = 'Good' | 'NeedsMaintenance' | 'Excellent' | 'NotWorking'
+
+export interface OfficeCustody {
+  id: string
+  employeeId: string
+  employeeName: string
+  companyId?: string
+  name: string
+  purpose: string
+  quantity: number
+  color: string
+  receivedAt: string
+  condition: CustodyCondition | string
+  photoUrl?: string | null
+  createdAt: string
+  updatedAt?: string | null
 }
 
 export interface FaceStatus {
@@ -311,6 +343,29 @@ export interface NotificationItem {
   createdAt: string
 }
 
+export interface PermissionDto {
+  id: string
+  code: string
+  nameAr: string
+  nameEn: string
+  group: string
+  description?: string | null
+  isSystem: boolean
+}
+
+export interface UserPermissionsDto {
+  userId: string
+  permissions: string[]
+  permissionIds: string[]
+  items: PermissionDto[]
+  usesRoleDefaults: boolean
+}
+
+export interface ReceiveNotificationPayload {
+  notification: NotificationItem
+  unreadCount: number
+}
+
 export interface EmployeeWallet {
   employeeId: string
   employeeName: string
@@ -337,6 +392,7 @@ export interface Profile {
   countryName?: string | null
   province?: string | null
   baseSalary?: number | null
+  permissions?: string[] | null
 }
 
 export interface Country {
@@ -364,9 +420,52 @@ export type EmployeeFormPayload = {
   countryCode: string
   province?: string
   clickUpUserId?: string
+  permissionIds?: string[]
+  permissionCodes?: string[]
   photo?: File | null
   nationalIdOrPassport?: File | null
   residenceId?: File | null
   employmentContract?: File | null
   otherAttachments?: File[] | null
+}
+
+export interface AdvanceRequest {
+  id: string
+  employeeId: string
+  employeeName: string
+  title: string
+  purpose: string
+  amount: number
+  remainingAmount: number
+  notes?: string | null
+  status: string
+  reviewNote?: string | null
+  reviewedAt?: string | null
+  createdAt: string
+}
+
+export interface AdvanceBalance {
+  approvedTotal: number
+  remainingBalance: number
+  spentFromAdvances: number
+  personalWalletBalance: number
+}
+
+export interface WorkExpense {
+  id: string
+  employeeId: string
+  employeeName: string
+  name: string
+  type: string
+  quantity: number
+  amount: number
+  invoicePhotoUrl?: string | null
+  notes?: string | null
+  source: string
+  createdAt: string
+}
+
+export interface ExpenseBalances {
+  advanceBalance: number
+  personalWalletBalance: number
 }

@@ -5,11 +5,13 @@ import { branchesApi } from '@/api/branches'
 import { departmentsApi } from '@/api/departments'
 import { employeesApi } from '@/api/employees'
 import { lookupsApi } from '@/api/lookups'
+import { permissionsApi } from '@/api/permissions'
 import { shiftsApi } from '@/api/shifts'
-import type { Branch, Country, Department, Employee, EmployeeAttachment, Shift } from '@/api/types'
+import type { Branch, Country, Department, Employee, EmployeeAttachment, PermissionDto, Shift } from '@/api/types'
 import { mediaUrl } from '@/utils/form'
 import PageHeader from '@/components/PageHeader.vue'
 import { useI18n } from '@/composables/useI18n'
+import { PERM, ROLE_DEFAULT_CODES, usePermission } from '@/composables/usePermission'
 import { useToastStore } from '@/stores/toast'
 import { todayIso } from '@/utils/dates'
 import { labelOf } from '@/utils/labels'
@@ -18,7 +20,9 @@ import { messageOf } from '@/utils/errors'
 const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const { has } = usePermission()
+const canAssignPermissions = computed(() => has(PERM.permissionsAssign) && has(PERM.permissionsView))
 const isNew = computed(() => route.path.endsWith('/new'))
 const id = computed(() => String(route.params.id || ''))
 const branches = ref<Branch[]>([])
@@ -68,6 +72,10 @@ async function removeAttachment(attachmentId: string) {
   }
 }
 const extraBranchIds = ref<string[]>([])
+const permissionCatalog = ref<PermissionDto[]>([])
+const selectedPermissionIds = ref<string[]>([])
+const permissionsTouched = ref(false)
+const employeeUserId = ref('')
 const form = reactive({
   fullName: '',
   phone: '',
@@ -99,6 +107,35 @@ const shiftName = computed(() => shifts.value.find((item) => item.id === form.sh
 const managerName = computed(() => employees.value.find((item) => item.id === form.managerId)?.fullName || t('emp.none'))
 const departmentName = computed(() => departments.value.find((item) => item.id === form.departmentId)?.name || form.department || '—')
 const countryName = computed(() => countries.value.find((item) => item.code === form.countryCode)?.name || form.countryCode)
+const groupedPermissions = computed(() => {
+  const map = new Map<string, PermissionDto[]>()
+  for (const item of permissionCatalog.value) {
+    const key = item.group || t('perm.ungrouped')
+    const list = map.get(key) || []
+    list.push(item)
+    map.set(key, list)
+  }
+  return [...map.entries()]
+})
+const selectedPermissionNames = computed(() => selectedPermissionIds.value
+  .map((id) => permissionCatalog.value.find((item) => item.id === id))
+  .filter((item): item is PermissionDto => Boolean(item))
+  .map((item) => permissionLabel(item))
+  .join(' · ') || '—')
+
+function permissionLabel(item: PermissionDto) {
+  return locale.value === 'ar' ? item.nameAr : item.nameEn
+}
+
+function defaultIdsForRole(role: string) {
+  const codes = new Set((ROLE_DEFAULT_CODES[role] || []).map((code) => code.toLowerCase()))
+  return permissionCatalog.value.filter((item) => codes.has(item.code.toLowerCase())).map((item) => item.id)
+}
+
+function applyRolePermissionDefaults() {
+  if (hydrating.value || permissionsTouched.value || !isNew.value) return
+  selectedPermissionIds.value = defaultIdsForRole(form.role)
+}
 
 function personalValid() {
   if (!form.fullName.trim() || !form.phone.trim() || !form.email.trim() || !form.dateOfBirth || !form.countryCode) return false
@@ -152,6 +189,13 @@ async function loadLookups() {
   employees.value = await employeesApi.list()
   departments.value = await departmentsApi.list()
   countries.value = await lookupsApi.countries()
+  if (canAssignPermissions.value) {
+    try {
+      permissionCatalog.value = await permissionsApi.list()
+    } catch {
+      permissionCatalog.value = []
+    }
+  }
   await loadProvinces()
   await loadShifts()
 }
@@ -190,6 +234,10 @@ watch(() => form.branchId, async (next, prev) => {
 watch(() => form.countryCode, loadProvinces)
 watch(() => form.departmentId, applyDepartmentManager)
 watch(() => form.role, applyDepartmentManager)
+watch(() => form.role, applyRolePermissionDefaults)
+watch(selectedPermissionIds, () => {
+  if (!hydrating.value) permissionsTouched.value = true
+})
 
 onMounted(async () => {
   try {
@@ -217,6 +265,8 @@ onMounted(async () => {
         clickUpUserId: employee.clickUpUserId || '',
       })
       attachments.value = employee.attachments || []
+      employeeUserId.value = employee.userId
+      selectedPermissionIds.value = [...(employee.permissionIds || [])]
       extraBranchIds.value = (employee.branchIds?.length
         ? employee.branchIds
         : employee.branches?.map((item) => item.id) || []
@@ -224,6 +274,8 @@ onMounted(async () => {
       await loadShifts()
       await loadProvinces()
       applyDepartmentManager()
+    } else {
+      selectedPermissionIds.value = defaultIdsForRole(form.role)
     }
   } catch (err) {
     toast.error(messageOf(err))
@@ -250,17 +302,26 @@ async function save() {
       residenceId: residenceId.value,
       employmentContract: employmentContract.value,
       otherAttachments: otherAttachments.value,
+      ...(canAssignPermissions.value && (!isNew.value || permissionsTouched.value)
+        ? { permissionIds: selectedPermissionIds.value }
+        : {}),
     }
     if (isNew.value) {
       const created = await employeesApi.create(payload)
       if (created?.id && form.clickUpUserId.trim()) {
         await employeesApi.linkClickUp(created.id, form.clickUpUserId)
       }
+      if (canAssignPermissions.value && permissionsTouched.value && created?.userId) {
+        await permissionsApi.assign(created.userId, { permissionIds: selectedPermissionIds.value })
+      }
       toast.ok(t('emp.saved'))
       await router.push(created?.id ? `/employees/${created.id}` : '/employees')
       return
     }
     await employeesApi.update(id.value, payload)
+    if (canAssignPermissions.value && employeeUserId.value) {
+      await permissionsApi.assign(employeeUserId.value, { permissionIds: selectedPermissionIds.value })
+    }
     await employeesApi.linkClickUp(id.value, form.clickUpUserId)
     toast.ok(t('emp.saved'))
     await router.push(`/employees/${id.value}`)
@@ -363,6 +424,20 @@ async function save() {
       <label>{{ t('emp.salary') }} <input v-model.number="form.baseSalary" type="number" min="0" required /></label>
       <label>{{ t('emp.leaveBalance') }} <input v-model.number="form.leaveBalanceDays" type="number" /></label>
       <label>{{ t('emp.clickUpUserId') }} <input v-model="form.clickUpUserId" :placeholder="t('emp.clickUpUserIdHint')" /></label>
+      <div v-if="canAssignPermissions && permissionCatalog.length" class="span-all field">
+        <span>{{ t('emp.permissions') }}</span>
+        <span class="muted">{{ t('emp.permissionsHint') }}</span>
+        <div v-for="[group, rows] in groupedPermissions" :key="group" class="stack">
+          <strong>{{ group }}</strong>
+          <div class="check-list">
+            <label v-for="item in rows" :key="item.id" class="check-item">
+              <input v-model="selectedPermissionIds" type="checkbox" :value="item.id" />
+              {{ permissionLabel(item) }}
+              <span class="muted">{{ item.code }}</span>
+            </label>
+          </div>
+        </div>
+      </div>
     </div>
 
     <section v-show="step === 2" class="attachment-fields">
@@ -429,6 +504,7 @@ async function save() {
           <p><strong>{{ t('emp.salary') }}</strong><span>{{ form.baseSalary }}</span></p>
           <p><strong>{{ t('emp.leaveBalance') }}</strong><span>{{ form.leaveBalanceDays }}</span></p>
           <p><strong>{{ t('emp.clickUpUserId') }}</strong><span>{{ form.clickUpUserId || '—' }}</span></p>
+          <p v-if="canAssignPermissions"><strong>{{ t('emp.permissions') }}</strong><span>{{ selectedPermissionNames }}</span></p>
         </div>
       </section>
       <section class="stack">
@@ -447,8 +523,8 @@ async function save() {
       <button v-if="step < 3" class="btn btn-primary" type="submit">{{ t('emp.next') }}</button>
       <button v-else class="btn btn-primary" type="submit">{{ t('emp.save') }}</button>
       <RouterLink v-if="!isNew" class="btn btn-ghost" :to="`/employees/${id}`">{{ t('emp.profile') }}</RouterLink>
-      <RouterLink v-if="!isNew" class="btn btn-ghost" :to="`/employees/${id}/devices`">{{ t('emp.employeeDevices') }}</RouterLink>
-      <RouterLink v-if="!isNew" class="btn btn-ghost" :to="`/employees/${id}/face`">{{ t('emp.faceId') }}</RouterLink>
+      <RouterLink v-if="!isNew && has(PERM.devicesManage)" class="btn btn-ghost" :to="`/employees/${id}/devices`">{{ t('emp.employeeDevices') }}</RouterLink>
+      <RouterLink v-if="!isNew && has(PERM.facesManage)" class="btn btn-ghost" :to="`/employees/${id}/face`">{{ t('emp.faceId') }}</RouterLink>
     </div>
   </form>
 </template>

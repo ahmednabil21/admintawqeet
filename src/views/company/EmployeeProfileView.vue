@@ -2,18 +2,20 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { attendanceApi } from '@/api/attendance'
+import { custodiesApi } from '@/api/custodies'
 import { devicesApi } from '@/api/devices'
 import { employeesApi } from '@/api/employees'
 import { facesApi } from '@/api/faces'
 import { leavesApi } from '@/api/leaves'
 import { payrollApi } from '@/api/payroll'
 import { walletApi } from '@/api/wallet'
-import type { AttendanceRecord, Device, Employee, EmployeeAttachment, EmployeeWallet, FaceStatus, LeaveItem, PayrollItem } from '@/api/types'
+import type { AttendanceRecord, Device, Employee, EmployeeAttachment, EmployeeWallet, FaceStatus, LeaveItem, OfficeCustody, PayrollItem } from '@/api/types'
 import BranchTags from '@/components/BranchTags.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useI18n } from '@/composables/useI18n'
+import { PERM, usePermission } from '@/composables/usePermission'
 import { useToastStore } from '@/stores/toast'
 import { formatDate, formatDateTime, formatTime } from '@/utils/dates'
 import { labelOf } from '@/utils/labels'
@@ -23,7 +25,8 @@ import { mediaUrl } from '@/utils/form'
 const route = useRoute()
 const toast = useToastStore()
 const { t } = useI18n()
-const tab = ref<'overview' | 'attendance' | 'timeoff' | 'payroll' | 'devices'>('overview')
+const { has } = usePermission()
+const tab = ref<'overview' | 'attendance' | 'timeoff' | 'payroll' | 'devices' | 'custody'>('overview')
 const loading = ref(true)
 const employee = ref<Employee | null>(null)
 const attendance = ref<AttendanceRecord[]>([])
@@ -32,6 +35,8 @@ const payroll = ref<PayrollItem[]>([])
 const wallet = ref<EmployeeWallet | null>(null)
 const devices = ref<Device[]>([])
 const face = ref<FaceStatus | null>(null)
+const custodies = ref<OfficeCustody[]>([])
+const canViewCustody = () => has(PERM.custodyView) || has(PERM.custodyManage)
 
 const id = computed(() => String(route.params.id || ''))
 const employeeCode = computed(() => employee.value?.id.slice(0, 8).toUpperCase() || '—')
@@ -55,20 +60,29 @@ const tabs = computed(() => [
   { id: 'timeoff' as const, label: t('profile.timeOff') },
   { id: 'payroll' as const, label: t('profile.payroll') },
   { id: 'devices' as const, label: t('profile.devices') },
+  ...(canViewCustody() ? [{ id: 'custody' as const, label: t('profile.custody') }] : []),
 ])
+
+function custodyCondition(value?: string | null) {
+  if (value === 'NeedsMaintenance') return t('custody.needsMaintenance')
+  if (value === 'Excellent') return t('custody.excellent')
+  if (value === 'NotWorking') return t('custody.notWorking')
+  return t('custody.good')
+}
 
 async function load() {
   loading.value = true
   try {
     employee.value = await employeesApi.get(id.value)
     const now = new Date()
-    const [history, leaveItems, payrollItems, deviceItems, faceStatus, walletItem] = await Promise.all([
+    const [history, leaveItems, payrollItems, deviceItems, faceStatus, walletItem, custodyItems] = await Promise.all([
       attendanceApi.history({ employeeId: id.value }).catch(() => [] as AttendanceRecord[]),
       leavesApi.list().catch(() => [] as LeaveItem[]),
       payrollApi.list({ month: now.getMonth() + 1, year: now.getFullYear() }).catch(() => [] as PayrollItem[]),
       devicesApi.byEmployee(id.value).catch(() => [] as Device[]),
       facesApi.employeeStatus(id.value).catch(() => null),
       walletApi.byEmployee(id.value).catch(() => null),
+      canViewCustody() ? custodiesApi.list(id.value).catch(() => [] as OfficeCustody[]) : Promise.resolve([] as OfficeCustody[]),
     ])
     attendance.value = history
     leaves.value = leaveItems.filter((item) => item.employeeId === id.value)
@@ -76,6 +90,7 @@ async function load() {
     devices.value = deviceItems
     face.value = faceStatus
     wallet.value = walletItem
+    custodies.value = custodyItems
   } catch (err) {
     employee.value = null
     toast.error(messageOf(err))
@@ -91,7 +106,7 @@ watch(id, load)
 <template>
   <PageHeader :title="employee?.fullName || t('profile.title')" :subtitle="t('profile.title')" :crumb="t('common.employees')">
     <RouterLink class="btn btn-ghost" to="/employees">{{ t('profile.back') }}</RouterLink>
-    <RouterLink v-if="employee" class="btn btn-primary" :to="`/employees/${employee.id}/edit`">{{ t('profile.edit') }}</RouterLink>
+    <RouterLink v-if="employee && has(PERM.employeesUpdate)" class="btn btn-primary" :to="`/employees/${employee.id}/edit`">{{ t('profile.edit') }}</RouterLink>
   </PageHeader>
 
   <div v-if="loading" class="kpi-grid">
@@ -122,8 +137,8 @@ watch(id, load)
         </div>
       </div>
       <div class="profile-hero__actions">
-        <RouterLink class="btn btn-ghost" :to="`/employees/${employee.id}/face`">{{ t('profile.manageFace') }}</RouterLink>
-        <RouterLink class="btn btn-ghost" :to="`/employees/${employee.id}/devices`">{{ t('profile.manageDevices') }}</RouterLink>
+        <RouterLink v-if="has(PERM.facesManage)" class="btn btn-ghost" :to="`/employees/${employee.id}/face`">{{ t('profile.manageFace') }}</RouterLink>
+        <RouterLink v-if="has(PERM.devicesManage)" class="btn btn-ghost" :to="`/employees/${employee.id}/devices`">{{ t('profile.manageDevices') }}</RouterLink>
       </div>
     </article>
 
@@ -214,6 +229,22 @@ watch(id, load)
         </div>
         <p v-else class="muted">{{ t('emp.noAttachments') }}</p>
       </article>
+      <article v-if="canViewCustody()" class="card stack">
+        <div class="row">
+          <h3>{{ t('profile.custody') }}</h3>
+          <RouterLink class="btn btn-ghost btn-sm" to="/custodies">{{ t('custody.openPage') }}</RouterLink>
+        </div>
+        <div v-if="custodies.length" class="attachment-list">
+          <div v-for="item in custodies" :key="item.id" class="attachment-item">
+            <div class="attachment-item__meta">
+              <strong>{{ item.name }}</strong>
+              <span>{{ item.purpose }} · {{ custodyCondition(item.condition) }} · {{ formatDate(item.receivedAt) }}</span>
+            </div>
+            <a v-if="item.photoUrl" class="btn btn-ghost" :href="mediaUrl(item.photoUrl)" target="_blank" rel="noreferrer">{{ t('custody.openPhoto') }}</a>
+          </div>
+        </div>
+        <p v-else class="muted">{{ t('profile.noCustody') }}</p>
+      </article>
     </div>
 
     <div v-else-if="tab === 'attendance'" class="card table-wrap">
@@ -297,6 +328,32 @@ watch(id, load)
         </tbody>
       </table>
       <EmptyState v-if="!payroll.length" :title="t('profile.noPayroll')" />
+    </div>
+
+    <div v-else-if="tab === 'custody'" class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>{{ t('custody.name') }}</th>
+            <th>{{ t('custody.purpose') }}</th>
+            <th>{{ t('custody.quantity') }}</th>
+            <th>{{ t('custody.color') }}</th>
+            <th>{{ t('custody.receivedAt') }}</th>
+            <th>{{ t('custody.condition') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in custodies" :key="item.id">
+            <td>{{ item.name }}</td>
+            <td>{{ item.purpose }}</td>
+            <td>{{ item.quantity }}</td>
+            <td>{{ item.color }}</td>
+            <td>{{ formatDate(item.receivedAt) }}</td>
+            <td>{{ custodyCondition(item.condition) }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <EmptyState v-if="!custodies.length" :title="t('profile.noCustody')" />
     </div>
 
     <div v-else class="card table-wrap">

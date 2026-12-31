@@ -1,5 +1,5 @@
 import { api, unwrap, unwrapMessage } from './client'
-import type { Shift } from './types'
+import type { Shift, ShiftDaySchedule } from './types'
 
 export interface ShiftPayload {
   branchId: string
@@ -8,6 +8,11 @@ export interface ShiftPayload {
   endTime: string
   graceMinutes: number
   overtimeRate: number
+  days: number[]
+  applySameTimeToAllDays: boolean
+  defaultStartTime: string
+  defaultEndTime: string
+  daySchedules: ShiftDaySchedule[]
 }
 
 export const shiftsApi = {

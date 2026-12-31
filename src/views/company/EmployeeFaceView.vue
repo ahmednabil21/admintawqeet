@@ -6,13 +6,13 @@ import type { FaceStatus } from '@/api/types'
 import FaceCapture from '@/components/FaceCapture.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useI18n } from '@/composables/useI18n'
-import { useAuthStore } from '@/stores/auth'
+import { PERM, usePermission } from '@/composables/usePermission'
 import { useToastStore } from '@/stores/toast'
 import { formatDateTime } from '@/utils/dates'
 import { messageOf } from '@/utils/errors'
 
 const route = useRoute()
-const auth = useAuthStore()
+const { has } = usePermission()
 const toast = useToastStore()
 const { t } = useI18n()
 const status = ref<FaceStatus | null>(null)
@@ -59,7 +59,7 @@ onMounted(async () => {
         <p><strong>{{ t('face.averageQuality') }}</strong><span>{{ status?.averageQualityScore ?? '—' }}</span></p>
       </div>
       <RouterLink class="btn btn-ghost" :to="`/employees/${employeeId}`">{{ t('emp.profile') }}</RouterLink>
-      <button v-if="auth.isAdmin && status?.isEnrolled" class="btn btn-danger" type="button" @click="remove">{{ t('face.deleteTemplates') }}</button>
+      <button v-if="has(PERM.facesDelete) && status?.isEnrolled" class="btn btn-danger" type="button" @click="remove">{{ t('face.deleteTemplates') }}</button>
     </div>
     <div class="card">
       <FaceCapture @captured="onCaptured" />

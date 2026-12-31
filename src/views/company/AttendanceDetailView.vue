@@ -7,14 +7,14 @@ import type { AttendanceRecord, Device } from '@/api/types'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useI18n } from '@/composables/useI18n'
-import { useAuthStore } from '@/stores/auth'
+import { PERM, usePermission } from '@/composables/usePermission'
 import { useToastStore } from '@/stores/toast'
 import { formatDate, formatDateTime, localInputToUtcIso, toLocalInput } from '@/utils/dates'
 import { labelOf } from '@/utils/labels'
 import { messageOf } from '@/utils/errors'
 
 const route = useRoute()
-const auth = useAuthStore()
+const { has } = usePermission()
 const toast = useToastStore()
 const { t } = useI18n()
 const record = ref<AttendanceRecord | null>(null)
@@ -87,10 +87,10 @@ onMounted(async () => {
       <p v-if="checkOutDevice">{{ labelOf(checkOutDevice.authMethod) }} — {{ checkOutDevice.deviceModel || checkOutDevice.platform }}</p>
       <p v-else>{{ record.checkOutDeviceId || '—' }}</p>
       <RouterLink class="btn btn-ghost" :to="`/employees/${record.employeeId}`">{{ t('emp.profile') }}</RouterLink>
-      <RouterLink class="btn btn-ghost" :to="`/employees/${record.employeeId}/devices`">{{ t('att.manageDevices') }}</RouterLink>
+      <RouterLink v-if="has(PERM.devicesManage)" class="btn btn-ghost" :to="`/employees/${record.employeeId}/devices`">{{ t('att.manageDevices') }}</RouterLink>
     </div>
   </div>
-  <form v-if="record" class="card stack" @submit.prevent="save">
+  <form v-if="record && has(PERM.attendanceUpdate)" class="card stack" @submit.prevent="save">
     <h3>{{ t('att.editRecord') }}</h3>
     <div class="grid-3">
       <label>{{ t('att.checkInTime') }} <input v-model="form.checkInAt" type="datetime-local" /></label>
@@ -106,7 +106,7 @@ onMounted(async () => {
     </div>
     <div class="row">
       <button class="btn btn-primary">{{ t('att.saveChanges') }}</button>
-      <button v-if="auth.isAdmin" class="btn btn-danger" type="button" @click="remove">{{ t('att.deleteRecord') }}</button>
+      <button v-if="has(PERM.attendanceDelete)" class="btn btn-danger" type="button" @click="remove">{{ t('att.deleteRecord') }}</button>
     </div>
   </form>
 </template>

@@ -7,12 +7,12 @@ import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusBadge from '@/components/StatusBadge.vue'
 import { useI18n } from '@/composables/useI18n'
-import { useAuthStore } from '@/stores/auth'
+import { PERM, usePermission } from '@/composables/usePermission'
 import { useToastStore } from '@/stores/toast'
 import { formatDate, formatTime, todayIso } from '@/utils/dates'
 import { messageOf } from '@/utils/errors'
 
-const auth = useAuthStore()
+const { has } = usePermission()
 const toast = useToastStore()
 const { t } = useI18n()
 const items = ref<AttendanceRecord[]>([])
@@ -70,7 +70,7 @@ onMounted(async () => {
     <input v-model="filters.to" type="date" />
     <button class="btn btn-primary" type="button" @click="load">{{ t('att.filter') }}</button>
   </div>
-  <form class="card stack" @submit.prevent="sendSurprise">
+  <form v-if="has(PERM.attendanceSurprise)" class="card stack" @submit.prevent="sendSurprise">
     <h3>{{ t('att.surprise') }}</h3>
     <div class="grid-3">
       <label>{{ t('att.employee') }}
@@ -113,7 +113,7 @@ onMounted(async () => {
           <td>{{ item.checkInDeviceId || '—' }}</td>
           <td class="row">
             <RouterLink class="btn btn-sm btn-ghost" :to="`/attendance/${item.id}`">{{ t('att.details') }}</RouterLink>
-            <button v-if="auth.isAdmin" class="btn btn-sm btn-danger" type="button" @click="remove(item.id)">{{ t('att.delete') }}</button>
+            <button v-if="has(PERM.attendanceDelete)" class="btn btn-sm btn-danger" type="button" @click="remove(item.id)">{{ t('att.delete') }}</button>
           </td>
         </tr>
       </tbody>

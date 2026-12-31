@@ -3,9 +3,14 @@ import type { Employee, EmployeeFormPayload } from './types'
 import { toFormData } from '@/utils/form'
 
 function employeeForm(payload: EmployeeFormPayload) {
-  const { photo, nationalIdOrPassport, residenceId, employmentContract, otherAttachments, branchIds, ...fields } = payload
+  const { photo, nationalIdOrPassport, residenceId, employmentContract, otherAttachments, branchIds, permissionIds, permissionCodes, ...fields } = payload
   const assigned = [...new Set([payload.branchId, ...(branchIds || [])].filter(Boolean))]
-  const form = toFormData({ ...fields, branchIds: assigned } as Record<string, unknown>, 'photo', photo)
+  const form = toFormData({
+    ...fields,
+    branchIds: assigned,
+    ...(permissionIds ? { permissionIds } : {}),
+    ...(permissionCodes ? { permissionCodes } : {}),
+  } as Record<string, unknown>, 'photo', photo)
   if (nationalIdOrPassport) form.append('nationalIdOrPassport', nationalIdOrPassport)
   if (residenceId) form.append('residenceId', residenceId)
   if (employmentContract) form.append('employmentContract', employmentContract)

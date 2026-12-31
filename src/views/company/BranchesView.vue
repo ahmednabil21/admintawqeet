@@ -6,11 +6,11 @@ import BranchMap from '@/components/BranchMap.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useI18n } from '@/composables/useI18n'
-import { useAuthStore } from '@/stores/auth'
+import { PERM, usePermission } from '@/composables/usePermission'
 import { useToastStore } from '@/stores/toast'
 import { messageOf } from '@/utils/errors'
 
-const auth = useAuthStore()
+const { has } = usePermission()
 const toast = useToastStore()
 const { t } = useI18n()
 const items = ref<Branch[]>([])
@@ -83,7 +83,7 @@ onMounted(load)
 
 <template>
   <PageHeader :title="t('branch.title')" :subtitle="t('branch.subtitle')" :crumb="t('common.employees')">
-    <button class="btn btn-primary" type="button" @click="openCreate">{{ t('branch.add') }}</button>
+    <button v-if="has(PERM.branchesManage)" class="btn btn-primary" type="button" @click="openCreate">{{ t('branch.add') }}</button>
   </PageHeader>
   <p v-if="error" class="alert">{{ error }}</p>
   <div class="card table-wrap">
@@ -95,8 +95,8 @@ onMounted(load)
           <td>{{ item.radiusMeters }} m</td>
           <td>{{ item.employeesCount }}</td>
           <td class="row">
-            <button class="btn btn-sm" type="button" @click="edit(item)">{{ t('common.edit') }}</button>
-            <button v-if="auth.isAdmin" class="btn btn-sm btn-danger" type="button" @click="remove(item.id)">{{ t('branch.delete') }}</button>
+            <button v-if="has(PERM.branchesManage)" class="btn btn-sm" type="button" @click="edit(item)">{{ t('common.edit') }}</button>
+            <button v-if="has(PERM.branchesDelete)" class="btn btn-sm btn-danger" type="button" @click="remove(item.id)">{{ t('branch.delete') }}</button>
           </td>
         </tr>
       </tbody>

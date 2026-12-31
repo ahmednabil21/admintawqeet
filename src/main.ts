@@ -8,4 +8,7 @@ import './style.css'
 import 'leaflet/dist/leaflet.css'
 
 applyUiLocale(locale.value)
+if ('serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js')
+}
 createApp(App).use(createPinia()).use(router).mount('#app')

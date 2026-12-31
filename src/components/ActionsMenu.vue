@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { ChevronDown } from '@lucide/vue'
+import { MoreHorizontal } from '@lucide/vue'
 import { onClickOutside } from '@vueuse/core'
 
 const props = defineProps<{ label: string }>()
@@ -67,14 +67,14 @@ onBeforeUnmount(() => {
   <div ref="rootRef" class="actions-menu">
     <button
       ref="buttonRef"
-      class="btn btn-sm"
+      class="btn icon-btn actions-menu__trigger"
       type="button"
+      :aria-label="props.label"
       :aria-expanded="open"
       aria-haspopup="menu"
       @click="toggle"
     >
-      {{ props.label }}
-      <ChevronDown :size="14" />
+      <MoreHorizontal :size="16" />
     </button>
     <Teleport to="body">
       <div
